@@ -2,11 +2,7 @@
 
 This project wraps the existing web clock as a native Android app.
 
-The Android runtime uses a compact app mode optimised for phone screens:
-
-- Dot-based binary lights (instead of rectangular tiles)
-- Portrait and landscape layouts tuned to keep the full clock visible
-- Automatic full-screen fitting inside the Android WebView
+It shows the same compact layout as the web app on a phone.
 
 ## Prerequisites
 
