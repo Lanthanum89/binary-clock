@@ -26,7 +26,6 @@ const nightModeButton = document.getElementById("nightModeButton");
 const rotateButton = document.getElementById("rotateButton");
 const nightClockReadout = document.getElementById("nightClockReadout");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-const isEmbeddedAndroidApp = window.location.protocol === "file:";
 
 const THEME_COLORS = {
   light: "#4a2954",
@@ -45,10 +44,6 @@ let dragState = null;
 
 function isCompactViewport() {
   return Math.min(window.innerWidth, window.innerHeight) <= COMPACT_BREAKPOINT;
-}
-
-if (isEmbeddedAndroidApp) {
-  document.body.classList.add("android-app");
 }
 
 function loadState() {
@@ -275,14 +270,6 @@ function clampWidgetPosition(left, top) {
 }
 
 function applySavedLayout() {
-  if (isEmbeddedAndroidApp) {
-    widgetShell.style.left = "0px";
-    widgetShell.style.top = "0px";
-    widgetShell.style.width = "100vw";
-    widgetShell.style.height = "100dvh";
-    return;
-  }
-
   if (isCompactViewport()) {
     widgetShell.style.left = "0px";
     widgetShell.style.top = "0px";
@@ -309,10 +296,6 @@ function applySavedLayout() {
 }
 
 function fitWidgetToScreen() {
-  if (isEmbeddedAndroidApp) {
-    return;
-  }
-
   if (isCompactViewport()) {
     return;
   }
@@ -323,12 +306,6 @@ function fitWidgetToScreen() {
 }
 
 function fitContentToShell() {
-  if (isEmbeddedAndroidApp) {
-    clockContent.style.transform = "scale(1)";
-    clockContent.style.width = "100%";
-    return;
-  }
-
   if (isCompactViewport()) {
     clockContent.style.transform = "scale(1)";
     return;
@@ -351,7 +328,7 @@ function fitContentToShell() {
 }
 
 function handlePointerDown(event) {
-  if (isEmbeddedAndroidApp || isCompactViewport() || event.target.closest("button")) {
+  if (isCompactViewport() || event.target.closest("button")) {
     return;
   }
 
@@ -385,10 +362,6 @@ function handlePointerUp() {
 }
 
 function trackResize() {
-  if (isEmbeddedAndroidApp) {
-    return;
-  }
-
   if (isCompactViewport()) {
     return;
   }
@@ -440,12 +413,10 @@ function setupEvents() {
     applyForceRotate();
   });
 
-  if (!isEmbeddedAndroidApp) {
-    fitToScreenButton.addEventListener("click", fitWidgetToScreen);
-    widgetBar.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-  }
+  fitToScreenButton.addEventListener("click", fitWidgetToScreen);
+  widgetBar.addEventListener("pointerdown", handlePointerDown);
+  window.addEventListener("pointermove", handlePointerMove);
+  window.addEventListener("pointerup", handlePointerUp);
 
   window.addEventListener("resize", () => {
     if (state.forceRotate && !isCompactViewport()) {
