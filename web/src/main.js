@@ -26,7 +26,8 @@ const nightModeButton = document.getElementById("nightModeButton");
 const rotateButton = document.getElementById("rotateButton");
 const nightClockReadout = document.getElementById("nightClockReadout");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-const isEmbeddedAndroidApp = window.location.protocol === "file:";
+// The Android app serves this page from its own assets under this reserved hostname (see MainActivity.kt).
+const isEmbeddedAndroidApp = window.location.hostname === "appassets.androidplatform.net";
 
 const THEME_COLORS = {
   light: "#4a2954",

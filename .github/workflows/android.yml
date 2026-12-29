@@ -1,0 +1,78 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'web/**', .github/workflows/android.yml, '!**.md']
+  pull_request:
+    paths: ['android/**', 'web/**', .github/workflows/android.yml, '!**.md']
+
+permissions:
+  contents: read # only the release job, which publishes, gets more
+
+jobs:
+  # Runs npm packages' code, so it is kept away from the signing key and the token that can write.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Build web app
+        working-directory: web
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: web-dist, path: web/dist, retention-days: 1 }
+
+  check:
+    if: github.event_name == 'pull_request'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: web-dist, path: web/dist }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - name: Build unsigned APK
+        working-directory: android
+        run: |
+          bash ./gradlew assembleRelease --console=plain
+          unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | tee contents.txt
+          grep -q 'assets/web/index.html' contents.txt
+          grep -qE 'assets/web/assets/index-.*\.js' contents.txt
+
+  release:
+    if: github.event_name == 'push'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # to publish the APK as a release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: web-dist, path: web/dist }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - name: Signed APK
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.p12
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::Signing key secret is missing"; exit 1; }
+          printf %s "$KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+          bash ./gradlew assembleRelease --console=plain
+          rm "$KEYSTORE_FILE"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          mv app/build/outputs/apk/release/app-release.apk ../binary-clock.apk
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v1.0.${{ github.run_number }}" binary-clock.apk --target "$GITHUB_SHA" --title "1.0.${{ github.run_number }}" --generate-notes

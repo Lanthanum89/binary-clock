@@ -3,6 +3,7 @@ windows/bin/
 windows/obj/
 android/.gradle/
 android/app/build/
+android/app/src/main/assets/web/
 
 # Web (Vite) build outputs
 web/node_modules/
